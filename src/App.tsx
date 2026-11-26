@@ -39,6 +39,7 @@ const PermisosScreen = lazy(() =>
 const RecibosPage = lazy(() => import("./pages/RecibosPage"));
 const NotificacionesPage = lazy(() => import("./pages/NotificacionesPage"));
 const ChecadorFisicoPage = lazy(() => import("./pages/ChecadorFisicoPage"));
+const ServidoresPage = lazy(() => import("./pages/ServidoresPage"));
 
 const PageLoadingFallback: React.FC = () => (
   <div className="flex h-full w-full items-center justify-center bg-slate-50 min-h-[50vh]">
@@ -178,6 +179,11 @@ const App: React.FC = () => (
             <Route exact path="/checador-fisico">
               <Suspense fallback={<PageLoadingFallback />}>
                 <ChecadorFisicoPage />
+              </Suspense>
+            </Route>
+            <Route exact path="/servidores">
+              <Suspense fallback={<PageLoadingFallback />}>
+                <ServidoresPage />
               </Suspense>
             </Route>
             <Route exact path="/">

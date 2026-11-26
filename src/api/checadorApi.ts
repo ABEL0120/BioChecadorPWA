@@ -32,6 +32,7 @@ export const checadorApi = {
         ...raw,
         existe: raw.existe ?? raw.Existe,
         tieneBiometria: raw.tieneBiometria ?? raw.TieneBiometria,
+        credentialId: raw.credentialId ?? raw.CredentialId ?? null,
         mensaje: raw.mensaje ?? raw.Mensaje,
         rfc: raw.rfc ?? raw.Rfc,
         nombre: raw.nombre ?? raw.Nombre,
@@ -47,6 +48,8 @@ export const checadorApi = {
           raw.tieneSuscripcionPush ?? raw.TieneSuscripcionPush ?? false,
         numeroEmpleado: raw.numeroEmpleado ?? raw.NumeroEmpleado,
         horario: raw.horario ?? raw.Horario,
+        servidorNombre: raw.servidorNombre ?? raw.ServidorNombre ?? null,
+        servidorHost: raw.servidorHost ?? raw.ServidorHost ?? null,
       };
 
       const normalizeDia = (h: any) => ({

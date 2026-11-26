@@ -18,4 +18,10 @@ export const API_ENDPOINTS = {
     SUSCRIBIR: "/notificaciones/suscribir",
     DESUSCRIBIR: "/notificaciones/desuscribir",
   },
+  SERVIDORES: {
+    BASE: "/servidores",
+    AUTH: "/servidores/auth",
+    ACTUAL: "/servidores/actual",
+    PROBAR: "/servidores/probar",
+  },
 } as const;

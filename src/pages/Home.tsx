@@ -21,13 +21,16 @@ import {
   fingerPrintOutline,
   warningOutline,
   qrCodeOutline,
+  serverOutline,
 } from "ionicons/icons";
 import { useReloj } from "../hooks/useReloj";
 import { FormularioBusquedaEmpleado } from "../components/FormularioBusquedaEmpleado";
 import { GeofenceMap } from "../components/GeofenceMap";
 import { InfoEmpleado } from "../components/InfoEmpleado";
 import { PwaInstallHint } from "../components/PwaInstallHint";
+import { ModalAccesoServidores } from "../components/servidores/ModalAccesoServidores";
 import { useHome } from "../hooks/useHome";
+import { useAccesoServidores } from "../hooks/useAccesoServidores";
 import { useLocation, useHistory } from "react-router-dom";
 import { obtenerEstadoMovimientosHoy } from "../utils/movimientoEstadoHelper";
 
@@ -85,6 +88,30 @@ export const Home: React.FC = () => {
   }, [resultado]);
 
   const currentTime = useReloj();
+
+  const {
+    showAuthModal: showServerAuthModal,
+    clave: claveServidores,
+    setClave: setClaveServidores,
+    mostrarClave: mostrarClaveServidores,
+    setMostrarClave: setMostrarClaveServidores,
+    validando: validandoServidores,
+    autenticar: autenticarServidores,
+    abrirAccesoOculto: abrirAccesoOcultoServidores,
+    cerrarModal: cerrarModalServidores,
+  } = useAccesoServidores({
+    onAutorizado: () => {
+      setRfc("");
+      history.push("/servidores");
+    },
+    onError: (mensaje) => {
+      setToastState({
+        show: true,
+        message: mensaje,
+        color: "danger",
+      });
+    },
+  });
 
   const formatMovementLabel = (mov?: string) => {
     if (!mov) return "CARGANDO...";
@@ -202,7 +229,16 @@ export const Home: React.FC = () => {
           </div>
         ) : (
           <div className="relative z-10 max-w-xl mx-auto pb-8 pt-8 px-4">
-            <div className="bg-white rounded-[32px] p-8 shadow-sm border border-slate-100">
+            <div className="relative bg-white rounded-[32px] p-8 shadow-sm border border-slate-100">
+              <button
+                type="button"
+                onClick={() => abrirAccesoOcultoServidores(rfc)}
+                disabled={validandoServidores}
+                aria-label="Configuración avanzada"
+                className="absolute top-3 right-3 w-10 h-10 rounded-full flex items-center justify-center text-slate-400 opacity-0 hover:opacity-30 focus-visible:opacity-40 transition-opacity cursor-default"
+              >
+                <IonIcon icon={serverOutline} className="text-base" />
+              </button>
               <div className="text-center mb-8">
                 <div className="w-16 h-16 bg-blue-50 text-blue-600 rounded-full flex items-center justify-center mx-auto mb-4">
                   <IonIcon icon={timeOutline} className="text-3xl" />
@@ -233,8 +269,11 @@ export const Home: React.FC = () => {
                 onClick={() => history.push("/checador-fisico")}
                 className="w-full h-14 rounded-2xl font-bold tracking-wide transition-all duration-300 border-2 border-dashed border-blue-300 bg-blue-50/50 text-blue-700 hover:bg-blue-100/60 active:scale-[0.98] flex items-center justify-center gap-3"
               >
-                <IonIcon icon={qrCodeOutline} className="text-2xl text-blue-600" />
-                <span>Escanear QR de Checador Físico</span>
+                <IonIcon
+                  icon={qrCodeOutline}
+                  className="text-2xl text-blue-600"
+                />
+                <span>Escanear QR</span>
               </button>
             </div>
             <PwaInstallHint className="mt-4" />
@@ -264,6 +303,17 @@ export const Home: React.FC = () => {
           duration={4000}
           color={toastState.color}
           position="top"
+        />
+
+        <ModalAccesoServidores
+          isOpen={showServerAuthModal}
+          clave={claveServidores}
+          setClave={setClaveServidores}
+          mostrarClave={mostrarClaveServidores}
+          setMostrarClave={setMostrarClaveServidores}
+          validando={validandoServidores}
+          onSubmit={autenticarServidores}
+          onClose={cerrarModalServidores}
         />
 
         <IonModal

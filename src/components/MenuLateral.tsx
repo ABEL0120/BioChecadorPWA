@@ -30,6 +30,8 @@ import {
 import { useLocation } from "react-router-dom";
 import { useAuthSession } from "../context/AuthSessionContext";
 import { usePwaInstall } from "../hooks/usePwaInstall";
+import { servidoresApi } from "../api/servidoresApi";
+import { EstadoServidorPublicoDto } from "../types/api";
 
 export const MenuLateral: React.FC = () => {
   const location = useLocation();
@@ -39,6 +41,8 @@ export const MenuLateral: React.FC = () => {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   const [penaltySeconds, setPenaltySeconds] = useState(10);
+  const [servidorActual, setServidorActual] =
+    useState<EstadoServidorPublicoDto | null>(null);
   const cooldownRef = React.useRef(0);
   const scrollContainerRef = React.useRef<HTMLDivElement | null>(null);
   const listContainerRef = React.useRef<HTMLDivElement | null>(null);
@@ -111,6 +115,24 @@ export const MenuLateral: React.FC = () => {
       window.removeEventListener("resize", updateScrollMetrics);
     };
   }, [updateScrollMetrics, isStandalone]);
+
+  const cargarServidorActual = React.useCallback(async () => {
+    if (typeof navigator !== "undefined" && !navigator.onLine) return;
+    const res = await servidoresApi.obtenerActual();
+    if (res.success && res.data) {
+      setServidorActual(res.data);
+    }
+  }, []);
+
+  React.useEffect(() => {
+    const handleServerChanged = () => {
+      cargarServidorActual();
+    };
+    window.addEventListener("server-selection-changed", handleServerChanged);
+    return () => {
+      window.removeEventListener("server-selection-changed", handleServerChanged);
+    };
+  }, [cargarServidorActual]);
 
   React.useEffect(() => {
     return () => {
@@ -269,7 +291,10 @@ export const MenuLateral: React.FC = () => {
       contentId="main-content"
       type="overlay"
       side="start"
-      onIonWillOpen={updateScrollMetrics}
+      onIonWillOpen={() => {
+        updateScrollMetrics();
+        cargarServidorActual();
+      }}
       onIonDidOpen={updateScrollMetrics}
     >
       <IonHeader className="ion-no-border">
@@ -295,8 +320,15 @@ export const MenuLateral: React.FC = () => {
               <p className="text-[10px] font-bold tracking-widest text-blue-600 uppercase mt-1">
                 Control de Asistencia
               </p>
-              <p className="text-[9px] font-medium tracking-widest text-gray-300 mt-1">
-                216.250.116.7
+              <p
+                className="text-[9px] font-medium tracking-widest text-gray-300 mt-1 truncate"
+                title={
+                  servidorActual
+                    ? `${servidorActual.nombre}${servidorActual.baseDatos ? ` · ${servidorActual.baseDatos}` : ""}`
+                    : undefined
+                }
+              >
+                {servidorActual?.host || user?.servidorHost || ""}
               </p>
             </div>
           </div>

@@ -443,7 +443,10 @@ export const useHome = () => {
         userAgent: biometricData.userAgent,
       });
       if (response.success) {
-        login({ tieneBiometria: true });
+        login({
+          tieneBiometria: true,
+          credentialId: biometricData.credentialId,
+        });
         setShowReenrollButton(false);
         localStorage.removeItem(`solicitud_pendiente_${resultado.rfc}`);
         setHasPendingSolicitud(false);
@@ -577,6 +580,7 @@ export const useHome = () => {
       if (biometricAvailable) {
         const authData = await biometricService.autenticarBiometriaNativa(
           resultado.rfc,
+          resultado.credentialId,
         );
         credentialId = authData.credentialId;
         dispositivo = authData.dispositivo;

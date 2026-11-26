@@ -36,8 +36,11 @@ export const AuthSessionProvider: React.FC<{ children: ReactNode }> = ({
 }) => {
   const [user, setUser] = useState<EstadoEmpleadoDto | null>(null);
   const [isLoadingSession, setIsLoadingSession] = useState(true);
-  const [isRefreshing, setIsRefreshing] = useState(false);
   const syncInFlightRef = useRef<Promise<void> | null>(null);
+  const refreshInFlightRef = useRef<Promise<{
+    success: boolean;
+    message: string;
+  }> | null>(null);
 
   const logout = useCallback(() => {
     setUser(null);
@@ -116,12 +119,13 @@ export const AuthSessionProvider: React.FC<{ children: ReactNode }> = ({
     success: boolean;
     message: string;
   }> => {
-    if (
-      isRefreshing ||
-      sessionStorage.getItem("enrolling_biometric") === "true"
-    ) {
+    if (sessionStorage.getItem("enrolling_biometric") === "true") {
       return { success: false, message: "Actualización en progreso..." };
     }
+    if (refreshInFlightRef.current) {
+      return refreshInFlightRef.current;
+    }
+
     const stored = localStorage.getItem(SESSION_KEY);
     const currentUser = stored
       ? (JSON.parse(stored) as EstadoEmpleadoDto)
@@ -132,41 +136,46 @@ export const AuthSessionProvider: React.FC<{ children: ReactNode }> = ({
         message: "No se puede actualizar sin conexión o sin sesión.",
       };
     }
-    setIsRefreshing(true);
-    try {
-      await syncOfflinePunches();
-      const deviceName = biometricService.getDeviceName();
-      const res = await checadorApi.verificarRfc(currentUser.rfc, deviceName);
-      if (res.success && res.data && res.data.existe) {
-        setUser((prev) => {
-          const freshData = res.data!;
-          const tieneBio =
-            sessionStorage.getItem("enrolling_biometric") === "true" ||
-            prev?.tieneBiometria ||
-            freshData.tieneBiometria;
-          const userData = {
-            ...freshData,
-            tieneBiometria: tieneBio,
-            fechaGuardadoLocal: timeService.nowDateLocal(),
+
+    const run = (async () => {
+      try {
+        await syncOfflinePunches();
+        const deviceName = biometricService.getDeviceName();
+        const res = await checadorApi.verificarRfc(currentUser.rfc!, deviceName);
+        if (res.success && res.data && res.data.existe) {
+          setUser((prev) => {
+            const freshData = res.data!;
+            const tieneBio =
+              sessionStorage.getItem("enrolling_biometric") === "true" ||
+              prev?.tieneBiometria ||
+              freshData.tieneBiometria;
+            const userData = {
+              ...freshData,
+              tieneBiometria: tieneBio,
+              fechaGuardadoLocal: timeService.nowDateLocal(),
+            };
+            localStorage.setItem(SESSION_KEY, JSON.stringify(userData));
+            return userData;
+          });
+          return {
+            success: true,
+            message: "Información actualizada correctamente.",
           };
-          localStorage.setItem(SESSION_KEY, JSON.stringify(userData));
-          return userData;
-        });
-        return {
-          success: true,
-          message: "Información actualizada correctamente.",
-        };
-      } else if (!res.success) {
-        logout();
-        return { success: false, message: res.message || "Sesión expirada." };
+        } else if (!res.success) {
+          logout();
+          return { success: false, message: res.message || "Sesión expirada." };
+        }
+        return { success: false, message: "Error desconocido." };
+      } catch {
+        return { success: false, message: "Error de red al actualizar." };
+      } finally {
+        refreshInFlightRef.current = null;
       }
-    } catch (err) {
-      return { success: false, message: "Error de red al actualizar." };
-    } finally {
-      setIsRefreshing(false);
-    }
-    return { success: false, message: "Error desconocido." };
-  }, [isRefreshing, logout, syncOfflinePunches]);
+    })();
+
+    refreshInFlightRef.current = run;
+    return run;
+  }, [logout, syncOfflinePunches]);
 
   const sincronizarCambioDeDia = useCallback(() => {
     setUser((prev) => {
@@ -365,7 +374,7 @@ export const AuthSessionProvider: React.FC<{ children: ReactNode }> = ({
       window.removeEventListener("pageshow", handleResume);
       clearInterval(dayCheckInterval);
     };
-  }, [refresh, sincronizarCambioDeDia, syncOfflinePunches]);
+  }, [logout, refresh, sincronizarCambioDeDia, syncOfflinePunches]);
 
   return (
     <AuthSessionContext.Provider

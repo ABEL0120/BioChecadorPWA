@@ -31,6 +31,7 @@ export interface HorarioDto {
 export interface EstadoEmpleadoDto {
   existe: boolean;
   tieneBiometria: boolean;
+  credentialId?: string | null;
   mensaje?: string;
   rfc?: string;
   nombre?: string;
@@ -52,6 +53,8 @@ export interface EstadoEmpleadoDto {
   minimoVacaciones?: number;
   maximoVacaciones?: number;
   rfcCompania?: string;
+  servidorNombre?: string | null;
+  servidorHost?: string | null;
 }
 
 export interface HistoricoAMNDto {
@@ -152,4 +155,76 @@ export interface ChecadorFisicoResponseDto {
   opciones?: string[];
   tipoMovimiento?: string;
   fechaHora?: string;
+}
+
+export interface ServidorResumenDto {
+  id: string;
+  nombre: string;
+  host: string;
+  baseDatos: string;
+  usuario: string;
+  nominaDocApiUrl?: string | null;
+  trustServerCertificate: boolean;
+  encrypt: boolean;
+  esPrincipal: boolean;
+  esActivo: boolean;
+  fechaCreacionUtc: string;
+}
+
+export interface EstadoServidorPublicoDto {
+  id: string;
+  nombre: string;
+  host?: string;
+  baseDatos: string;
+  esPrincipal: boolean;
+  esActivo: boolean;
+}
+
+export interface ServidorAuthResponseDto {
+  adminToken: string;
+  expiraUtc: string;
+  servidores: ServidorResumenDto[];
+}
+
+export interface CrearServidorRequest {
+  nombre: string;
+  host: string;
+  baseDatos: string;
+  usuario: string;
+  password: string;
+  trustServerCertificate: boolean;
+  encrypt: boolean;
+  nominaDocApiUrl?: string | null;
+  probarAntesDeGuardar: boolean;
+}
+
+export interface ActualizarServidorRequest {
+  nombre: string;
+  host: string;
+  baseDatos: string;
+  usuario: string;
+  password?: string | null;
+  trustServerCertificate: boolean;
+  encrypt: boolean;
+  nominaDocApiUrl?: string | null;
+  probarAntesDeGuardar: boolean;
+}
+
+export interface ProbarServidorRequest {
+  id?: string;
+  host?: string;
+  baseDatos?: string;
+  usuario?: string;
+  password?: string;
+  trustServerCertificate?: boolean;
+  encrypt?: boolean;
+}
+
+export interface ProbarServidorResponseDto {
+  conectado: boolean;
+  esquemaValido: boolean;
+  latenciaMs: number;
+  mensaje: string;
+  baseDatosDetectada?: string | null;
+  servidorVersion?: string | null;
 }

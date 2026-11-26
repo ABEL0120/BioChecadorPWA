@@ -19,6 +19,34 @@ export interface BiometricAuthenticationResult {
   userAgent: string;
 }
 
+const LOCAL_CREDENTIAL_PREFIX = "biochecador_passkey_cred_";
+
+const getLocalCredentialKey = (rfc: string, dispositivo: string): string =>
+  `${LOCAL_CREDENTIAL_PREFIX}${rfc.trim().toUpperCase()}_${dispositivo.trim()}`;
+
+const guardarCredencialLocal = (
+  rfc: string,
+  dispositivo: string,
+  credentialId: string,
+): void => {
+  if (!rfc || !credentialId) return;
+  try {
+    localStorage.setItem(getLocalCredentialKey(rfc, dispositivo), credentialId);
+  } catch {}
+};
+
+const obtenerCredencialLocal = (
+  rfc: string,
+  dispositivo: string,
+): string | null => {
+  if (!rfc) return null;
+  try {
+    return localStorage.getItem(getLocalCredentialKey(rfc, dispositivo));
+  } catch {
+    return null;
+  }
+};
+
 const bufferToBase64Url = (buffer: ArrayBuffer): string => {
   const bytes = new Uint8Array(buffer);
   let binary = "";
@@ -59,6 +87,8 @@ const getDeviceName = (): string => {
 
 export const biometricService = {
   getDeviceName,
+  guardarCredencialLocal,
+  obtenerCredencialLocal,
   isSupported: (): boolean => {
     return browserSupportsWebAuthn();
   },
@@ -74,18 +104,30 @@ export const biometricService = {
 
   enrolarBiometriaNativa: async (
     rfc: string,
-    nombreEmpleado: string
+    nombreEmpleado: string,
   ): Promise<BiometricEnrollmentResult> => {
     if (!browserSupportsWebAuthn()) {
       throw new Error(
-        "Este dispositivo o navegador no soporta autenticación biométrica WebAuthn."
+        "Este dispositivo o navegador no soporta autenticación biométrica WebAuthn.",
       );
     }
+
+    const platformAvailable = await platformAuthenticatorIsAvailable().catch(
+      () => false,
+    );
 
     const randomBuffer = new Uint8Array(32);
     crypto.getRandomValues(randomBuffer);
 
-    const userIdBytes = new TextEncoder().encode(rfc);
+    const userIdBytes = new TextEncoder().encode(rfc.trim().toUpperCase());
+    const dispositivo = getDeviceName();
+
+    const authenticatorSelection: AuthenticatorSelectionCriteria = {
+      ...(platformAvailable ? { authenticatorAttachment: "platform" } : {}),
+      userVerification: "preferred",
+      residentKey: "required",
+      requireResidentKey: true,
+    };
 
     try {
       const credential = (await navigator.credentials.create({
@@ -97,18 +139,14 @@ export const biometricService = {
           },
           user: {
             id: userIdBytes,
-            name: rfc,
+            name: rfc.trim().toUpperCase(),
             displayName: nombreEmpleado || rfc,
           },
           pubKeyCredParams: [
             { alg: -7, type: "public-key" },
             { alg: -257, type: "public-key" },
           ],
-          authenticatorSelection: {
-            userVerification: "preferred",
-            residentKey: "required",
-            requireResidentKey: true,
-          },
+          authenticatorSelection,
           timeout: 60000,
           attestation: "none",
         },
@@ -118,7 +156,8 @@ export const biometricService = {
         throw new Error("No se pudo generar la credencial biométrica.");
       }
 
-      const credentialResponse = credential.response as AuthenticatorAttestationResponse;
+      const credentialResponse =
+        credential.response as AuthenticatorAttestationResponse;
       let publicKeyBase64 = "";
 
       if (typeof credentialResponse.getPublicKey === "function") {
@@ -132,10 +171,14 @@ export const biometricService = {
         publicKeyBase64 = bufferToBase64(credentialResponse.attestationObject);
       }
 
+      const credentialId =
+        credential.id || bufferToBase64Url(credential.rawId);
+      guardarCredencialLocal(rfc, dispositivo, credentialId);
+
       return {
-        credentialId: credential.id,
+        credentialId,
         publicKey: publicKeyBase64,
-        dispositivo: getDeviceName(),
+        dispositivo,
         userAgent: navigator.userAgent,
       };
     } catch (err: any) {
@@ -154,18 +197,14 @@ export const biometricService = {
         },
         user: {
           id: userIdBase64,
-          name: rfc,
+          name: rfc.trim().toUpperCase(),
           displayName: nombreEmpleado || rfc,
         },
         pubKeyCredParams: [
           { alg: -7, type: "public-key" },
           { alg: -257, type: "public-key" },
         ],
-        authenticatorSelection: {
-          userVerification: "preferred",
-          residentKey: "required",
-          requireResidentKey: true,
-        },
+        authenticatorSelection,
         timeout: 60000,
         attestation: "none",
       };
@@ -178,51 +217,68 @@ export const biometricService = {
         registrationResponse.response.attestationObject;
 
       const publicKey = rawPublicKey ? base64UrlToBase64(rawPublicKey) : "";
+      guardarCredencialLocal(rfc, dispositivo, credentialId);
 
       return {
         credentialId,
         publicKey,
-        dispositivo: getDeviceName(),
+        dispositivo,
         userAgent: navigator.userAgent,
       };
     }
   },
 
   autenticarBiometriaNativa: async (
-    rfc: string
+    rfc: string,
+    credentialIdEsperado?: string | null,
   ): Promise<BiometricAuthenticationResult> => {
     if (!browserSupportsWebAuthn()) {
       throw new Error(
-        "Este dispositivo no soporta verificación biométrica WebAuthn."
+        "Este dispositivo no soporta verificación biométrica WebAuthn.",
       );
     }
 
+    const dispositivo = getDeviceName();
     const randomBuffer = new Uint8Array(32);
     crypto.getRandomValues(randomBuffer);
     const challengeBase64 = bufferToBase64Url(randomBuffer.buffer);
+
+    const resolvedCredId =
+      credentialIdEsperado?.trim() || obtenerCredencialLocal(rfc, dispositivo);
 
     const optionsJSON: any = {
       challenge: challengeBase64,
       timeout: 60000,
       userVerification: "preferred",
       rpId: window.location.hostname,
+      ...(resolvedCredId
+        ? {
+            allowCredentials: [
+              {
+                id: resolvedCredId,
+                type: "public-key",
+              },
+            ],
+          }
+        : {}),
     };
 
     const authResponse = await startAuthentication({ optionsJSON });
+    guardarCredencialLocal(rfc, dispositivo, authResponse.id);
 
     return {
       credentialId: authResponse.id,
-      dispositivo: getDeviceName(),
+      dispositivo,
       userAgent: navigator.userAgent,
     };
   },
 
   obtenerAsercionChecadorFisico: async (
-    tokenChecadorFisico: string
+    tokenChecadorFisico: string,
   ): Promise<ChecadorFisicoPasskeyPayload> => {
     if (!browserSupportsWebAuthn()) {
       throw new Error(
-        "Este dispositivo o navegador no soporta autenticación biométrica WebAuthn."
+        "Este dispositivo o navegador no soporta autenticación biométrica WebAuthn.",
       );
     }
 

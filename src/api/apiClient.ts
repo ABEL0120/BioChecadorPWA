@@ -22,6 +22,7 @@ apiClient.interceptors.response.use(
     if (error.response?.headers?.date) {
       timeService.setOffsetFromHeader(error.response.headers.date);
     }
+
     return Promise.reject(error);
-  }
+  },
 );

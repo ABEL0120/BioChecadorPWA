@@ -7,13 +7,32 @@ import {
   IonContent,
   IonButtons,
   IonMenuButton,
+  IonRefresher,
+  IonRefresherContent,
+  useIonViewWillEnter,
 } from "@ionic/react";
 import { HorarioSemanal } from "../components/HorarioSemanal";
 import { useAuthSession } from "../context/AuthSessionContext";
 import { SinSesionMensaje } from "../components/SinSesionMensaje";
 
 const HorarioPage: React.FC = () => {
-  const { user } = useAuthSession();
+  const { user, refresh } = useAuthSession();
+
+  useIonViewWillEnter(() => {
+    if (user?.rfc && typeof navigator !== "undefined" && navigator.onLine) {
+      refresh().catch(() => {});
+    }
+  });
+
+  const handlePullRefresh = async (event: CustomEvent) => {
+    try {
+      if (user?.rfc && typeof navigator !== "undefined" && navigator.onLine) {
+        await refresh();
+      }
+    } finally {
+      event.detail.complete();
+    }
+  };
 
   return (
     <IonPage id="horario-page" className="bg-slate-100">
@@ -29,14 +48,14 @@ const HorarioPage: React.FC = () => {
       </IonHeader>
 
       <IonContent className="ion-padding" style={{ "--background": "#f8fafc" }}>
+        <IonRefresher slot="fixed" onIonRefresh={handlePullRefresh}>
+          <IonRefresherContent />
+        </IonRefresher>
         <div className="max-w-5xl mx-auto space-y-5 py-3 pb-24">
           {user ? (
             <HorarioSemanal
               horario={user.horario || []}
               nombreEmpleado={user.nombre}
-              // razonSocial={user.razonSocial}
-              // rfc={user.rfc}
-              // numeroEmpleado={user.numeroEmpleado}
             />
           ) : (
             <SinSesionMensaje />

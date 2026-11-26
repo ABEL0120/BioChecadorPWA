@@ -120,4 +120,13 @@ export const offlineSyncService = {
     } catch {}
     return null;
   },
+
+  limpiarChecadasPendientes: async (): Promise<void> => {
+    try {
+      await offlineStore.removeItem(PENDING_PUNCHES_KEY);
+    } catch {}
+    try {
+      localStorage.removeItem(PENDING_PUNCHES_KEY);
+    } catch {}
+  },
 };
