@@ -574,17 +574,18 @@ export const useHome = () => {
         color: "primary",
       });
 
-      let credentialId = "BIOMETRICO_NATIVO";
-      let dispositivo = "Dispositivo Móvil";
-
-      if (biometricAvailable) {
-        const authData = await biometricService.autenticarBiometriaNativa(
-          resultado.rfc,
-          resultado.credentialId,
+      if (!biometricService.isSupported()) {
+        throw new Error(
+          "Este navegador no soporta verificación biométrica WebAuthn. Ábrelo desde Safari o Chrome.",
         );
-        credentialId = authData.credentialId;
-        dispositivo = authData.dispositivo;
       }
+
+      const authData = await biometricService.autenticarBiometriaNativa(
+        resultado.rfc,
+        resultado.credentialId,
+      );
+      const credentialId = authData.credentialId;
+      const dispositivo = authData.dispositivo;
 
       const fechaHoraMarcaje = timeService.nowIsoLocal();
 
@@ -716,10 +717,24 @@ export const useHome = () => {
           title: "Error",
         });
       } else if (
-        errorString.includes("no credential") ||
-        errorString.includes("authenticator")
+        errorString.includes("no cuenta con biometr") ||
+        errorString.includes("no coincide con el registro")
       ) {
-        login({ tieneBiometria: false });
+        setShowReenrollButton(true);
+        if (errorString.includes("no cuenta con biometr")) {
+          login({ tieneBiometria: false, credentialId: null });
+        }
+        setAlertState({
+          show: true,
+          message: msg,
+          title: "Error",
+        });
+      } else if (
+        !errorString.includes("no soporta") &&
+        (errorString.includes("no credential") ||
+          errorString.includes("authenticator"))
+      ) {
+        login({ tieneBiometria: false, credentialId: null });
         setAlertState({
           show: true,
           message:

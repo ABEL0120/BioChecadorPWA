@@ -145,13 +145,23 @@ export const AuthSessionProvider: React.FC<{ children: ReactNode }> = ({
         if (res.success && res.data && res.data.existe) {
           setUser((prev) => {
             const freshData = res.data!;
-            const tieneBio =
-              sessionStorage.getItem("enrolling_biometric") === "true" ||
-              prev?.tieneBiometria ||
-              freshData.tieneBiometria;
+            const isEnrolling =
+              sessionStorage.getItem("enrolling_biometric") === "true";
+            const tieneBio = isEnrolling
+              ? true
+              : Boolean(freshData.tieneBiometria);
+            if (!isEnrolling && !freshData.tieneBiometria && currentUser.rfc) {
+              biometricService.limpiarCredencialLocal(
+                currentUser.rfc,
+                deviceName,
+              );
+            }
             const userData = {
               ...freshData,
               tieneBiometria: tieneBio,
+              credentialId: isEnrolling
+                ? (prev?.credentialId ?? freshData.credentialId ?? null)
+                : (freshData.credentialId ?? null),
               fechaGuardadoLocal: timeService.nowDateLocal(),
             };
             localStorage.setItem(SESSION_KEY, JSON.stringify(userData));

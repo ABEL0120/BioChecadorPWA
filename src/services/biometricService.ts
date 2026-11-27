@@ -47,6 +47,19 @@ const obtenerCredencialLocal = (
   }
 };
 
+const limpiarCredencialLocal = (
+  rfc: string,
+  dispositivo: string,
+): void => {
+  if (!rfc) return;
+  try {
+    localStorage.removeItem(getLocalCredentialKey(rfc, dispositivo));
+  } catch {}
+};
+
+const toBase64Url = (value: string): string =>
+  value.trim().replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+
 const bufferToBase64Url = (buffer: ArrayBuffer): string => {
   const bytes = new Uint8Array(buffer);
   let binary = "";
@@ -78,7 +91,14 @@ const base64UrlToBase64 = (str: string): string => {
 
 const getDeviceName = (): string => {
   const ua = navigator.userAgent;
-  if (/iPhone|iPad|iPod/.test(ua)) return "iOS Device (Face ID / Touch ID)";
+  if (
+    /iPhone|iPad|iPod/.test(ua) ||
+    (/Macintosh/.test(ua) &&
+      typeof navigator.maxTouchPoints === "number" &&
+      navigator.maxTouchPoints > 1)
+  ) {
+    return "iOS Device (Face ID / Touch ID)";
+  }
   if (/Android/.test(ua)) return "Android Device (Huella / Rostro)";
   if (/Macintosh/.test(ua)) return "Mac (Touch ID)";
   if (/Windows/.test(ua)) return "Windows Device (Windows Hello)";
@@ -89,6 +109,7 @@ export const biometricService = {
   getDeviceName,
   guardarCredencialLocal,
   obtenerCredencialLocal,
+  limpiarCredencialLocal,
   isSupported: (): boolean => {
     return browserSupportsWebAuthn();
   },
@@ -243,8 +264,12 @@ export const biometricService = {
     crypto.getRandomValues(randomBuffer);
     const challengeBase64 = bufferToBase64Url(randomBuffer.buffer);
 
-    const resolvedCredId =
+    const rawCredId =
       credentialIdEsperado?.trim() || obtenerCredencialLocal(rfc, dispositivo);
+    const resolvedCredId =
+      rawCredId && rawCredId !== "BIOMETRICO_NATIVO"
+        ? toBase64Url(rawCredId)
+        : null;
 
     const optionsJSON: any = {
       challenge: challengeBase64,
