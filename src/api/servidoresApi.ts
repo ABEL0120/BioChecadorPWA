@@ -13,6 +13,8 @@ import {
   ProbarServidorResponseDto,
 } from "../types/api";
 
+const AMBITO_PWA = "pwa";
+
 const getAdminHeaders = () => {
   const token = serverSessionService.getAdminToken();
   return token ? { "X-Admin-Token": token } : {};
@@ -55,7 +57,11 @@ export const servidoresApi = {
     try {
       const response = await apiClient.post<
         ApiResponse<ServidorAuthResponseDto>
-      >(API_ENDPOINTS.SERVIDORES.AUTH, { clave });
+      >(
+        API_ENDPOINTS.SERVIDORES.AUTH,
+        { clave },
+        { params: { ambito: AMBITO_PWA } },
+      );
       return response.data;
     } catch (error) {
       return extractApiError<ServidorAuthResponseDto>(
@@ -69,12 +75,14 @@ export const servidoresApi = {
     try {
       const response = await apiClient.get<ApiResponse<any>>(
         API_ENDPOINTS.SERVIDORES.ACTUAL,
+        { params: { ambito: AMBITO_PWA } },
       );
       const rawData = response.data;
       if (rawData?.data) {
         const d = rawData.data;
         rawData.data = {
           id: d.id ?? d.Id ?? "",
+          ambito: d.ambito ?? d.Ambito ?? AMBITO_PWA,
           nombre: d.nombre ?? d.Nombre ?? "",
           host: d.host ?? d.Host ?? "",
           baseDatos: d.baseDatos ?? d.BaseDatos ?? "",
@@ -95,7 +103,7 @@ export const servidoresApi = {
     try {
       const response = await apiClient.get<ApiResponse<ServidorResumenDto[]>>(
         API_ENDPOINTS.SERVIDORES.BASE,
-        { headers: getAdminHeaders() },
+        { headers: getAdminHeaders(), params: { ambito: AMBITO_PWA } },
       );
       return response.data;
     } catch (error) {
@@ -131,7 +139,7 @@ export const servidoresApi = {
     try {
       const response = await apiClient.post<ApiResponse<ServidorResumenDto>>(
         API_ENDPOINTS.SERVIDORES.BASE,
-        payload,
+        { ...payload, ambito: payload.ambito ?? AMBITO_PWA },
         { headers: getAdminHeaders(), timeout: 15000 },
       );
       return response.data;
@@ -167,7 +175,7 @@ export const servidoresApi = {
       const response = await apiClient.post<ApiResponse<ServidorResumenDto>>(
         `${API_ENDPOINTS.SERVIDORES.BASE}/${encodeURIComponent(id)}/activar`,
         {},
-        { headers: getAdminHeaders() },
+        { headers: getAdminHeaders(), params: { ambito: AMBITO_PWA } },
       );
       return response.data;
     } catch (error) {

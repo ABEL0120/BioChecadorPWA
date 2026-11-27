@@ -159,6 +159,7 @@ export interface ChecadorFisicoResponseDto {
 
 export interface ServidorResumenDto {
   id: string;
+  ambito?: string;
   nombre: string;
   host: string;
   baseDatos: string;
@@ -173,6 +174,7 @@ export interface ServidorResumenDto {
 
 export interface EstadoServidorPublicoDto {
   id: string;
+  ambito?: string;
   nombre: string;
   host?: string;
   baseDatos: string;
@@ -187,6 +189,7 @@ export interface ServidorAuthResponseDto {
 }
 
 export interface CrearServidorRequest {
+  ambito?: string;
   nombre: string;
   host: string;
   baseDatos: string;
